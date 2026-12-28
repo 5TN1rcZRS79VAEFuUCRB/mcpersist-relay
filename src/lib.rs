@@ -428,8 +428,11 @@ async fn try_handle_minecraft(
     info!("Minecraft client connected from: {}", peer);
     // A client that connects and never finishes its handshake (scanners, or a network that
     // silently drops the traffic) would otherwise hold the connection until the relay restarts.
-    let Ok(handshake) =
-        tokio::time::timeout(HANDSHAKE_TIMEOUT, netty::read_packet(&mut connection, 512)).await
+    let Ok(handshake) = tokio::time::timeout(
+        HANDSHAKE_TIMEOUT,
+        netty::read_packet(&mut connection, MAX_HANDSHAKE),
+    )
+    .await
     else {
         info!("Minecraft client sent no handshake in time: {peer}");
         return Ok(());
@@ -482,6 +485,8 @@ async fn try_handle_minecraft(
 
 /// How long a client has to send its handshake packet after connecting.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
+/// Since 26.4 the address in a handshake can be 1024 characters long, of up to 3 bytes each.
+const MAX_HANDSHAKE: usize = 3 * 1024 + 32;
 
 /// TCP keepalive on player connections, so one whose network vanished without a FIN or RST
 /// is closed (after about 60 s idle plus 3 unanswered probes 15 s apart) instead of kept forever.

@@ -158,8 +158,14 @@ impl Handshake {
     pub fn normalized_address(&self) -> Option<String> {
         // Forge appends a marker after a NUL to the address it sends: \0FML\0, \0FML2\0 and \0FML3\0
         // in older versions, \0FORGE (and more) since 1.20.2. No address contains a NUL, so
-        // everything from the first one on is dropped.
-        validate_and_normalize_domain(self.server_address.split('\0').next().unwrap_or_default())
+        // everything from the first one on is dropped. The same goes for the ?key=value properties
+        // that 26.4 and later append, such as the address the player typed when a DNS record led here.
+        validate_and_normalize_domain(
+            self.server_address
+                .split(['\0', '?'])
+                .next()
+                .unwrap_or_default(),
+        )
     }
 }
 
@@ -179,12 +185,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn forge_markers_are_dropped() {
+    fn forge_markers_and_properties_are_dropped() {
         for address in [
             "world.example.com",
             "world.example.com\0FML3\0",
             "world.example.com\0FORGE",
             "world.example.com\0FORGE\x001",
+            "world.example.com?_id=Steve",
+            "world.example.com?_o=play.example.org%3A25565\0FORGE",
         ] {
             let handshake = Handshake {
                 protocol_version: 0,
